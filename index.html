@@ -1,0 +1,1156 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>1日見える化</title>
+  <style>
+    :root{
+      --bg:#f6f7fb; --card:#ffffff; --text:#111827; --muted:#6b7280;
+      --border:#e5e7eb; --accent:#2563eb; --danger:#ef4444; --ok:#10b981;
+      --shadow: 0 6px 18px rgba(0,0,0,.06);
+    }
+    [data-theme="dark"]{
+      --bg:#0b1220; --card:#0f1a2d; --text:#e5e7eb; --muted:#9ca3af;
+      --border:#22304a; --accent:#60a5fa; --danger:#f87171; --ok:#34d399;
+      --shadow: 0 6px 18px rgba(0,0,0,.25);
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      font-family: system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,"Noto Sans JP";
+      background:var(--bg);
+      color:var(--text);
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+    header{
+      position:sticky; top:0; z-index:10;
+      background:var(--bg);
+      padding:14px 14px 10px;
+      border-bottom:1px solid var(--border);
+    }
+    h1{margin:0 0 10px;font-size:18px}
+    .tabs{display:flex;gap:8px}
+    .tab{
+      flex:1;padding:10px;
+      border:1px solid var(--border);
+      background:var(--card);
+      border-radius:14px;
+      font-weight:800;
+      cursor:pointer;
+      box-shadow: var(--shadow);
+    }
+    .tab.active{outline:2px solid var(--accent); border-color:transparent}
+    main{padding:14px;max-width:980px;margin:0 auto}
+    .card{background:var(--card);border:1px solid var(--border);border-radius:18px;padding:12px;box-shadow:var(--shadow)}
+    .row{display:flex;gap:10px;flex-wrap:wrap}
+    .col{flex:1;min-width:160px}
+    label{font-size:12px;color:var(--muted);display:block;margin-bottom:4px}
+    input,select,textarea{
+      width:100%;
+      padding:11px 12px;
+      border:1px solid var(--border);
+      border-radius:14px;
+      background:transparent;
+      color:var(--text);
+      font-size:16px; /* iPhoneで拡大されにくい */
+    }
+    textarea{min-height:70px;resize:vertical}
+    .btn{
+      padding:10px 12px;border-radius:14px;
+      border:1px solid var(--border);
+      background:var(--card);
+      cursor:pointer;font-weight:900;
+      box-shadow: var(--shadow);
+    }
+    .btn.primary{background:var(--accent);border-color:transparent;color:white}
+    .btn.danger{background:var(--danger);border-color:transparent;color:white}
+    .btn.ok{background:var(--ok);border-color:transparent;color:white}
+    .muted{color:var(--muted)}
+    .small{font-size:12px}
+    .title{font-weight:950}
+    .spacer{height:12px}
+    .list{display:flex;flex-direction:column;gap:10px}
+    .item{
+      display:flex;gap:10px;align-items:flex-start;justify-content:space-between;
+      border:1px solid var(--border);
+      border-radius:16px;padding:10px;background:transparent
+    }
+    .meta{display:flex;flex-direction:column;gap:3px}
+    .pill{
+      display:inline-block;
+      padding:3px 10px;border-radius:999px;border:1px solid var(--border);
+      font-size:12px;color:var(--muted)
+    }
+    .actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+    .chips{display:flex;gap:8px;flex-wrap:wrap}
+    .chip{
+      padding:8px 10px;border-radius:999px;
+      border:1px solid var(--border);
+      background:transparent;
+      cursor:pointer;
+      font-weight:850;
+    }
+    .chip.primary{border-color:transparent;background:var(--accent);color:#fff}
+    .chip.ok{border-color:transparent;background:var(--ok);color:#fff}
+    canvas{max-width:100%}
+    .grid2{display:grid;gap:10px;grid-template-columns:1fr}
+    @media(min-width:860px){ .grid2{grid-template-columns:1fr 1fr} }
+    .mono{font-variant-numeric: tabular-nums}
+    .divider{height:1px;background:var(--border);margin:12px 0}
+    .hintBox{
+      border:1px dashed var(--border);
+      border-radius:16px;
+      padding:10px;
+      color:var(--muted);
+      font-size:12px;
+    }
+  </style>
+</head>
+<body>
+<header>
+  <h1>1日見える化</h1>
+  <div class="tabs">
+    <button class="tab active" data-tab="list">一覧</button>
+    <button class="tab" data-tab="edit">追加/編集</button>
+    <button class="tab" data-tab="settings">設定</button>
+  </div>
+</header>
+
+<main>
+  <!-- 一覧 -->
+  <section id="tab-list" class="card">
+    <div class="row">
+      <div class="col" style="min-width:220px">
+        <label>表示</label>
+        <select id="viewMode">
+          <option value="day">日（選択日）</option>
+          <option value="week">週（選択日を含む）</option>
+          <option value="month">月（選択月）</option>
+        </select>
+      </div>
+      <div class="col" style="min-width:220px">
+        <label>日付</label>
+        <input id="filterDate" type="date" />
+      </div>
+      <div class="col" style="min-width:220px">
+        <label>並び替え（一覧）</label>
+        <select id="sortBy">
+          <option value="timeDesc">開始時刻（新→旧）</option>
+          <option value="timeAsc">開始時刻（旧→新）</option>
+          <option value="durationDesc">時間量（長→短）</option>
+          <option value="durationAsc">時間量（短→長）</option>
+        </select>
+      </div>
+      <div class="col" style="min-width:220px">
+        <label>検索（タイトル/メモ/カテゴリ）</label>
+        <input id="searchText" placeholder="例：家事 / 勉強 / 休憩" />
+      </div>
+    </div>
+
+    <div class="spacer"></div>
+
+    <div class="grid2">
+      <div class="card">
+        <div class="row" style="align-items:center;justify-content:space-between">
+          <div>
+            <div class="title">カテゴリー別（円グラフ）</div>
+            <div class="muted small">対象：表示範囲の合計（分）</div>
+          </div>
+          <span class="pill mono" id="totalMinutesPill">合計 0 分</span>
+        </div>
+        <div class="spacer"></div>
+        <canvas id="pie" width="420" height="260"></canvas>
+        <div class="spacer"></div>
+        <div id="legend" class="small muted"></div>
+      </div>
+
+      <div class="card">
+        <div class="row" style="align-items:center;justify-content:space-between">
+          <div>
+            <div class="title">日別（棒グラフ）</div>
+            <div class="muted small">対象：表示範囲（週/月）の日別合計</div>
+          </div>
+          <span class="pill mono" id="rangePill">-</span>
+        </div>
+        <div class="spacer"></div>
+        <canvas id="bars" width="420" height="260"></canvas>
+        <div class="spacer"></div>
+        <div class="small muted">※「日」表示のときは棒グラフは参考（当日のみ）</div>
+      </div>
+    </div>
+
+    <div class="spacer"></div>
+
+    <div class="title">記録一覧</div>
+    <div class="spacer"></div>
+    <div id="list" class="list"></div>
+
+    <div class="spacer"></div>
+    <div class="hintBox">
+      端末内保存（LocalStorage）。機種変更・Safariのデータ削除で消える可能性あり → 設定の「バックアップ」を定期的に。
+    </div>
+  </section>
+
+  <!-- 追加/編集 -->
+  <section id="tab-edit" class="card" style="display:none">
+    <div class="title" id="formTitle">追加</div>
+    <div class="spacer"></div>
+
+    <div class="row">
+      <div class="col" style="min-width:220px">
+        <label>日付</label>
+        <input id="fDate" type="date" />
+      </div>
+      <div class="col" style="min-width:220px">
+        <label>開始</label>
+        <input id="fStart" type="time" />
+      </div>
+      <div class="col" style="min-width:220px">
+        <label>終了（※日跨ぎOK）</label>
+        <input id="fEnd" type="time" />
+      </div>
+    </div>
+
+    <div class="spacer"></div>
+
+    <div class="row">
+      <div class="col" style="min-width:220px">
+        <label>カテゴリー</label>
+        <select id="fCat"></select>
+      </div>
+      <div class="col">
+        <label>タイトル</label>
+        <input id="fTitle" placeholder="例：勉強 / 家事 / 散歩" />
+      </div>
+    </div>
+
+    <div class="spacer"></div>
+
+    <div class="row">
+      <div class="col">
+        <label>メモ（任意）</label>
+        <textarea id="fNote" placeholder="気づき、達成、反省など"></textarea>
+      </div>
+    </div>
+
+    <div class="spacer"></div>
+
+    <div class="card">
+      <div class="title" style="font-size:14px">時刻入力をラクに</div>
+      <div class="spacer"></div>
+
+      <div class="row">
+        <div class="col">
+          <label>ワンタップ（開始/終了）</label>
+          <div class="chips">
+            <button class="chip ok" id="btnStartNow">開始＝いま</button>
+            <button class="chip ok" id="btnEndNow">終了＝いま</button>
+            <button class="chip" id="btnStartRound">開始＝5分刻み</button>
+            <button class="chip" id="btnEndRound">終了＝5分刻み</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="spacer"></div>
+
+      <div class="row">
+        <div class="col">
+          <label>よく使う開始時刻</label>
+          <div class="chips" id="quickStartChips"></div>
+        </div>
+        <div class="col">
+          <label>よく使う終了時刻</label>
+          <div class="chips" id="quickEndChips"></div>
+        </div>
+      </div>
+
+      <div class="spacer"></div>
+
+      <div class="row">
+        <div class="col">
+          <label>所要時間ボタン（開始→終了を自動計算）</label>
+          <div class="chips" id="durChips"></div>
+          <div class="muted small">開始が未入力なら、開始＝いま（5分刻み）にして計算します。</div>
+        </div>
+      </div>
+
+      <div class="spacer"></div>
+
+      <div class="row">
+        <div class="col">
+          <label>微調整（開始/終了）</label>
+          <div class="chips">
+            <button class="chip" data-nudge="start" data-min="-5">開始 -5分</button>
+            <button class="chip" data-nudge="start" data-min="5">開始 +5分</button>
+            <button class="chip" data-nudge="end" data-min="-5">終了 -5分</button>
+            <button class="chip" data-nudge="end" data-min="5">終了 +5分</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="spacer"></div>
+
+    <div class="row" style="align-items:center;justify-content:space-between">
+      <div class="muted small mono" id="durationHint">所要時間：-</div>
+      <div class="actions">
+        <button class="btn" id="btnNew">新規</button>
+        <button class="btn primary" id="btnSave">保存</button>
+        <button class="btn danger" id="btnDelete" style="display:none">削除</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 設定 -->
+  <section id="tab-settings" class="card" style="display:none">
+    <div class="title">設定</div>
+    <div class="spacer"></div>
+
+    <div class="card">
+      <div class="row" style="align-items:center;justify-content:space-between">
+        <div>
+          <div class="title" style="font-size:14px">ダークモード</div>
+          <div class="muted small">端末内に保存</div>
+        </div>
+        <button class="btn" id="toggleTheme">切り替え</button>
+      </div>
+    </div>
+
+    <div class="spacer"></div>
+
+    <div class="card">
+      <div class="title" style="font-size:14px">カテゴリー管理</div>
+      <div class="muted small">追加/編集/削除（削除しても既存データは「その他」に寄せます）</div>
+      <div class="spacer"></div>
+
+      <div class="row">
+        <div class="col">
+          <label>新規カテゴリー名</label>
+          <input id="newCatName" placeholder="例：勉強 / 運動 / 休憩 など" />
+        </div>
+        <div class="col" style="min-width:220px;max-width:260px">
+          <label>&nbsp;</label>
+          <button class="btn ok" id="btnAddCat">追加</button>
+        </div>
+      </div>
+
+      <div class="spacer"></div>
+      <div id="catList" class="list"></div>
+    </div>
+
+    <div class="spacer"></div>
+
+    <div class="card">
+      <div class="title" style="font-size:14px">バックアップ</div>
+      <div class="muted small">コピーしてメモに保存 / 取り込みで復元</div>
+      <div class="spacer"></div>
+
+      <div class="row">
+        <div class="col">
+          <label>バックアップ文字列（JSON）</label>
+          <textarea id="backupText" placeholder="ここに書き出し/貼り付け"></textarea>
+        </div>
+      </div>
+
+      <div class="spacer"></div>
+      <div class="actions">
+        <button class="btn" id="btnExport">書き出し</button>
+        <button class="btn primary" id="btnImport">取り込み</button>
+      </div>
+      <div class="muted small">※ 取り込みは上書きします（確認あり）</div>
+    </div>
+
+    <div class="spacer"></div>
+
+    <div class="card">
+      <div class="title" style="font-size:14px">データ</div>
+      <div class="spacer"></div>
+      <div class="actions">
+        <button class="btn danger" id="btnClearAll">全データ削除</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+(() => {
+  // ---- Storage keys
+  const KEY_ENTRIES = "dayviz.entries.v2";
+  const KEY_CATS    = "dayviz.cats.v2";
+  const KEY_THEME   = "dayviz.theme.v1";
+
+  // ---- Default categories
+  const DEFAULT_CATS = ["仕事","家事","育児","勉強","運動","移動","休憩","趣味","睡眠","その他"];
+
+  /** @type {{id:string,date:string,start:string,end:string,cat:string,title:string,note:string}[]} */
+  let entries = loadJSON(KEY_ENTRIES, []);
+  /** @type {string[]} */
+  let categories = loadJSON(KEY_CATS, DEFAULT_CATS.slice());
+
+  // Migration: if no cats stored but entries exist, ensure "その他" exists
+  if (!categories || !Array.isArray(categories) || categories.length === 0) categories = DEFAULT_CATS.slice();
+  if (!categories.includes("その他")) categories.push("その他");
+
+  // ---- UI refs
+  const tabs = document.querySelectorAll(".tab");
+  const tabList = byId("tab-list");
+  const tabEdit = byId("tab-edit");
+  const tabSettings = byId("tab-settings");
+
+  const viewMode = byId("viewMode");
+  const filterDate = byId("filterDate");
+  const sortBy = byId("sortBy");
+  const searchText = byId("searchText");
+  const listEl = byId("list");
+
+  const pie = byId("pie");
+  const bars = byId("bars");
+  const ctxPie = pie.getContext("2d");
+  const ctxBars = bars.getContext("2d");
+  const legend = byId("legend");
+  const totalMinutesPill = byId("totalMinutesPill");
+  const rangePill = byId("rangePill");
+
+  const formTitle = byId("formTitle");
+  const fDate = byId("fDate");
+  const fStart = byId("fStart");
+  const fEnd = byId("fEnd");
+  const fCat = byId("fCat");
+  const fTitle = byId("fTitle");
+  const fNote = byId("fNote");
+  const durationHint = byId("durationHint");
+  const btnSave = byId("btnSave");
+  const btnDelete = byId("btnDelete");
+  const btnNew = byId("btnNew");
+
+  const btnStartNow = byId("btnStartNow");
+  const btnEndNow = byId("btnEndNow");
+  const btnStartRound = byId("btnStartRound");
+  const btnEndRound = byId("btnEndRound");
+  const quickStartChips = byId("quickStartChips");
+  const quickEndChips = byId("quickEndChips");
+  const durChips = byId("durChips");
+
+  const toggleTheme = byId("toggleTheme");
+  const btnClearAll = byId("btnClearAll");
+
+  const newCatName = byId("newCatName");
+  const btnAddCat = byId("btnAddCat");
+  const catList = byId("catList");
+
+  const backupText = byId("backupText");
+  const btnExport = byId("btnExport");
+  const btnImport = byId("btnImport");
+
+  // ---- State
+  let editingId = null;
+
+  // ---- Init
+  const today = isoDate(new Date());
+  filterDate.value = today;
+  fDate.value = today;
+
+  applyTheme(loadTheme());
+  bindTabs();
+  bindFilters();
+  refreshCategorySelect();
+  bindForm();
+  bindSettings();
+  buildTimeHelpers();
+  renderAll();
+
+  // ---- Tabs
+  function bindTabs(){
+    tabs.forEach(btn => {
+      btn.addEventListener("click", () => {
+        tabs.forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        const t = btn.dataset.tab;
+        tabList.style.display = (t === "list") ? "" : "none";
+        tabEdit.style.display = (t === "edit") ? "" : "none";
+        tabSettings.style.display = (t === "settings") ? "" : "none";
+        if (t === "edit") updateDurationHint();
+        if (t === "settings") renderCategoryManager();
+        if (t === "list") renderAll();
+      });
+    });
+  }
+  function goTab(name){ document.querySelector(`.tab[data-tab="${name}"]`).click(); }
+
+  // ---- Filters
+  function bindFilters(){
+    viewMode.addEventListener("change", renderAll);
+    filterDate.addEventListener("change", renderAll);
+    sortBy.addEventListener("change", renderAll);
+    searchText.addEventListener("input", renderAll);
+  }
+
+  // ---- Form
+  function bindForm(){
+    [fDate,fStart,fEnd,fCat,fTitle,fNote].forEach(el => {
+      el.addEventListener("input", updateDurationHint);
+      el.addEventListener("change", updateDurationHint);
+    });
+
+    btnNew.addEventListener("click", () => {
+      editingId = null;
+      formTitle.textContent = "追加";
+      btnDelete.style.display = "none";
+      fDate.value = filterDate.value || today;
+      fStart.value = "";
+      fEnd.value = "";
+      fCat.value = categories[0] || "その他";
+      fTitle.value = "";
+      fNote.value = "";
+      updateDurationHint();
+    });
+
+    btnSave.addEventListener("click", () => {
+      const v = readForm();
+      const err = validate(v);
+      if (err) { alert(err); return; }
+
+      if (!editingId){
+        entries.push({ id: makeId(), ...v });
+      } else {
+        const idx = entries.findIndex(e => e.id === editingId);
+        if (idx >= 0) entries[idx] = { id: editingId, ...v };
+      }
+      saveEntries();
+      filterDate.value = v.date;
+      goTab("list");
+      renderAll();
+    });
+
+    btnDelete.addEventListener("click", () => {
+      if (!editingId) return;
+      if (!confirm("この記録を削除しますか？")) return;
+      entries = entries.filter(e => e.id !== editingId);
+      saveEntries();
+      editingId = null;
+      btnNew.click();
+      goTab("list");
+      renderAll();
+    });
+
+    // quick time buttons
+    btnStartNow.addEventListener("click", () => setTimeInput(fStart, nowHHMM()));
+    btnEndNow.addEventListener("click", () => setTimeInput(fEnd, nowHHMM()));
+    btnStartRound.addEventListener("click", () => setTimeInput(fStart, round5(nowHHMM())));
+    btnEndRound.addEventListener("click", () => setTimeInput(fEnd, round5(nowHHMM())));
+
+    document.querySelectorAll("[data-nudge]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const which = btn.dataset.nudge;
+        const delta = Number(btn.dataset.min || "0");
+        if (which === "start") setTimeInput(fStart, addMinutesToHHMM(fStart.value || round5(nowHHMM()), delta));
+        else setTimeInput(fEnd, addMinutesToHHMM(fEnd.value || round5(nowHHMM()), delta));
+      });
+    });
+
+    updateDurationHint();
+  }
+
+  function readForm(){
+    return {
+      date: fDate.value,
+      start: fStart.value,
+      end: fEnd.value,
+      cat: fCat.value,
+      title: (fTitle.value.trim() || "(無題)"),
+      note: fNote.value.trim()
+    };
+  }
+
+  function validate(v){
+    if (!v.date) return "日付を入れてね";
+    if (!v.start) return "開始時刻を入れてね";
+    if (!v.end) return "終了時刻を入れてね";
+    const m = minutesBetweenAllowOvernight(v.start, v.end);
+    if (m <= 0) return "時間が0分になってるみたい";
+    if (m > 24*60) return "24時間を超えてるみたい";
+    if (!v.cat) return "カテゴリーを選んでね";
+    return "";
+  }
+
+  function updateDurationHint(){
+    const s = fStart.value, e = fEnd.value;
+    if (!s || !e) { durationHint.textContent = "所要時間：-"; return; }
+    const m = minutesBetweenAllowOvernight(s,e);
+    durationHint.textContent = (m > 0) ? `所要時間：${m} 分（※日跨ぎ対応）` : "所要時間：-";
+  }
+
+  function setTimeInput(el, hhmm){
+    el.value = hhmm;
+    updateDurationHint();
+  }
+
+  // ---- Settings
+  function bindSettings(){
+    toggleTheme.addEventListener("click", () => {
+      const current = document.documentElement.getAttribute("data-theme") || "light";
+      const next = current === "dark" ? "light" : "dark";
+      applyTheme(next);
+      saveTheme(next);
+    });
+
+    btnClearAll.addEventListener("click", () => {
+      if (!confirm("全データを削除します。本当にいい？")) return;
+      entries = [];
+      saveEntries();
+      renderAll();
+    });
+
+    btnAddCat.addEventListener("click", () => {
+      const name = (newCatName.value || "").trim();
+      if (!name) return;
+      if (categories.includes(name)) { alert("同じ名前があるよ"); return; }
+      categories.push(name);
+      normalizeCats();
+      saveCats();
+      newCatName.value = "";
+      refreshCategorySelect();
+      renderCategoryManager();
+    });
+
+    btnExport.addEventListener("click", async () => {
+      const blob = makeBackupObject();
+      backupText.value = JSON.stringify(blob);
+      // iPhoneでもコピーしやすいように選択
+      backupText.focus();
+      backupText.select();
+      try { await navigator.clipboard.writeText(backupText.value); } catch {}
+      alert("バックアップを書き出しました（必要ならコピーして保存）");
+    });
+
+    btnImport.addEventListener("click", () => {
+      const raw = (backupText.value || "").trim();
+      if (!raw) { alert("貼り付けてね"); return; }
+      let obj;
+      try { obj = JSON.parse(raw); } catch { alert("JSONが壊れてるみたい"); return; }
+      if (!confirm("取り込みで上書きします。OK？")) return;
+
+      // v2 backup format
+      const nextEntries = Array.isArray(obj?.entries) ? obj.entries : null;
+      const nextCats = Array.isArray(obj?.categories) ? obj.categories : null;
+
+      if (!nextEntries) { alert("entries が見つからないよ"); return; }
+      entries = sanitizeEntries(nextEntries);
+      categories = (nextCats && nextCats.length) ? sanitizeCats(nextCats) : DEFAULT_CATS.slice();
+      normalizeCats();
+      saveEntries(); saveCats();
+      refreshCategorySelect();
+      renderAll();
+      alert("取り込み完了");
+    });
+  }
+
+  function renderCategoryManager(){
+    catList.innerHTML = "";
+    const cats = categories.slice();
+
+    cats.forEach(cat => {
+      const row = document.createElement("div");
+      row.className = "item";
+
+      const left = document.createElement("div");
+      left.className = "meta";
+      left.innerHTML = `<div class="title">${escapeHtml(cat)}</div><div class="small muted">使用中の記録はこのカテゴリ名で集計</div>`;
+
+      const right = document.createElement("div");
+      right.className = "actions";
+
+      const renameBtn = document.createElement("button");
+      renameBtn.className = "btn";
+      renameBtn.textContent = "名前変更";
+      renameBtn.addEventListener("click", () => {
+        const n = prompt("新しい名前", cat);
+        if (!n) return;
+        const nn = n.trim();
+        if (!nn) return;
+        if (categories.includes(nn)) { alert("同じ名前があるよ"); return; }
+        categories = categories.map(c => c === cat ? nn : c);
+        // entries update
+        entries = entries.map(e => e.cat === cat ? ({...e, cat: nn}) : e);
+        normalizeCats();
+        saveCats(); saveEntries();
+        refreshCategorySelect();
+        renderCategoryManager();
+        renderAll();
+      });
+
+      const delBtn = document.createElement("button");
+      delBtn.className = "btn danger";
+      delBtn.textContent = "削除";
+      delBtn.addEventListener("click", () => {
+        if (cat === "その他") { alert("「その他」は削除できないよ"); return; }
+        if (!confirm(`「${cat}」を削除しますか？（既存データは「その他」へ）`)) return;
+        categories = categories.filter(c => c !== cat);
+        entries = entries.map(e => e.cat === cat ? ({...e, cat:"その他"}) : e);
+        normalizeCats();
+        saveCats(); saveEntries();
+        refreshCategorySelect();
+        renderCategoryManager();
+        renderAll();
+      });
+
+      right.appendChild(renameBtn);
+      right.appendChild(delBtn);
+
+      row.appendChild(left);
+      row.appendChild(right);
+      catList.appendChild(row);
+    });
+  }
+
+  function refreshCategorySelect(){
+    fCat.innerHTML = "";
+    categories.forEach(c => {
+      const opt = document.createElement("option");
+      opt.value = c; opt.textContent = c;
+      fCat.appendChild(opt);
+    });
+    if (!categories.includes("その他")) categories.push("その他");
+  }
+
+  // ---- Time helpers UI (iPhone向け)
+  function buildTimeHelpers(){
+    const quickStarts = ["06:00","07:00","08:00","09:00","12:00","18:00","21:00","23:00"];
+    const quickEnds   = ["07:00","08:00","09:00","12:00","18:00","20:00","22:00","00:00","01:00"];
+
+    quickStartChips.innerHTML = "";
+    quickEndChips.innerHTML = "";
+    quickStarts.forEach(t => quickStartChips.appendChild(makeChip(t, () => setTimeInput(fStart, t))));
+    quickEnds.forEach(t => quickEndChips.appendChild(makeChip(t, () => setTimeInput(fEnd, t))));
+
+    // durations in minutes
+    const durs = [5,10,15,20,30,45,60,90,120,180];
+    durChips.innerHTML = "";
+    durs.forEach(m => {
+      durChips.appendChild(makeChip(`${m}分`, () => applyDuration(m), "primary"));
+    });
+    durChips.appendChild(makeChip("＋1時間", () => applyDuration(60), "primary"));
+  }
+
+  function makeChip(label, onClick, cls){
+    const b = document.createElement("button");
+    b.className = "chip" + (cls ? " " + cls : "");
+    b.textContent = label;
+    b.addEventListener("click", onClick);
+    return b;
+  }
+
+  function applyDuration(minutes){
+    // if start not set, start = now (rounded)
+    const start = fStart.value || round5(nowHHMM());
+    setTimeInput(fStart, start);
+    const end = addMinutesToHHMM(start, minutes);
+    setTimeInput(fEnd, end);
+  }
+
+  // ---- Render
+  function renderAll(){
+    const {rangeLabel, rangeStart, rangeEnd} = getRangeFromUI();
+    rangePill.textContent = rangeLabel;
+
+    const filtered = getFilteredEntries(rangeStart, rangeEnd);
+    renderList(filtered.listArr);
+    renderPie(filtered.forCharts);
+    renderBars(rangeStart, rangeEnd, filtered.forCharts);
+  }
+
+  function getRangeFromUI(){
+    const mode = viewMode.value;
+    const base = parseISODate(filterDate.value || isoDate(new Date()));
+
+    if (mode === "day"){
+      const d0 = startOfDay(base);
+      const d1 = addDays(d0, 1);
+      return { rangeLabel: fmtDate(d0), rangeStart: d0, rangeEnd: d1 };
+    }
+
+    if (mode === "week"){
+      const s = startOfWeekMon(base);
+      const e = addDays(s, 7);
+      return { rangeLabel: `${fmtDate(s)}〜${fmtDate(addDays(e,-1))}`, rangeStart: s, rangeEnd: e };
+    }
+
+    // month
+    const s = new Date(base.getFullYear(), base.getMonth(), 1);
+    const e = new Date(base.getFullYear(), base.getMonth()+1, 1);
+    const label = `${base.getFullYear()}-${String(base.getMonth()+1).padStart(2,"0")}`;
+    return { rangeLabel: `${label}（${fmtDate(s)}〜${fmtDate(addDays(e,-1))}）`, rangeStart: s, rangeEnd: e };
+  }
+
+  function getFilteredEntries(rangeStart, rangeEnd){
+    const q = (searchText.value || "").trim().toLowerCase();
+
+    // entries whose date in [rangeStart, rangeEnd)
+    const inRange = entries.filter(e => {
+      const d = parseISODate(e.date);
+      return d >= rangeStart && d < rangeEnd;
+    });
+
+    let arr = inRange;
+    if (q){
+      arr = arr.filter(e =>
+        (e.title||"").toLowerCase().includes(q) ||
+        (e.note||"").toLowerCase().includes(q) ||
+        (e.cat||"").toLowerCase().includes(q)
+      );
+    }
+
+    // For list view, we still sort by selected rule, but list is easiest when showing only a single date.
+    // If range is week/month, keep stable: date then start.
+    const sb = sortBy.value;
+    const listArr = arr.slice().sort((a,b) => {
+      const da = minutesBetweenAllowOvernight(a.start, a.end);
+      const db = minutesBetweenAllowOvernight(b.start, b.end);
+
+      // date primary when range > 1 day
+      const ad = a.date.localeCompare(b.date);
+      const bd = b.date.localeCompare(a.date);
+
+      const multi = (viewMode.value !== "day");
+      if (multi){
+        if (a.date !== b.date) return a.date.localeCompare(b.date);
+        // then by start time
+        if (sb === "durationAsc") return da - db;
+        if (sb === "durationDesc") return db - da;
+        if (sb === "timeDesc") return b.start.localeCompare(a.start);
+        return a.start.localeCompare(b.start);
+      }
+
+      // day mode sort
+      if (sb === "timeAsc") return a.start.localeCompare(b.start);
+      if (sb === "timeDesc") return b.start.localeCompare(a.start);
+      if (sb === "durationAsc") return da - db;
+      return db - da;
+    });
+
+    return { listArr, forCharts: arr };
+  }
+
+  function renderList(arr){
+    listEl.innerHTML = "";
+    if (!arr.length){
+      const empty = document.createElement("div");
+      empty.className = "muted";
+      empty.textContent = "記録がまだないよ。『追加/編集』から入れてみて。";
+      listEl.appendChild(empty);
+      return;
+    }
+
+    arr.forEach(e => {
+      const m = minutesBetweenAllowOvernight(e.start, e.end);
+      const overnight = isOvernight(e.start, e.end) ? "（日跨ぎ）" : "";
+      const item = document.createElement("div");
+      item.className = "item";
+
+      const left = document.createElement("div");
+      left.className = "meta";
+      left.innerHTML = `
+        <div class="title">${escapeHtml(e.title)}</div>
+        <div class="small muted mono">${escapeHtml(e.date)} ・ ${escapeHtml(e.start)}〜${escapeHtml(e.end)} ${overnight} ・ ${m}分</div>
+        <div><span class="pill">${escapeHtml(e.cat)}</span></div>
+        ${e.note ? `<div class="small">${escapeHtml(e.note)}</div>` : ``}
+      `;
+
+      const right = document.createElement("div");
+      right.className = "actions";
+      const editBtn = document.createElement("button");
+      editBtn.className = "btn";
+      editBtn.textContent = "編集";
+      editBtn.addEventListener("click", () => loadToForm(e));
+      right.appendChild(editBtn);
+
+      item.appendChild(left);
+      item.appendChild(right);
+      listEl.appendChild(item);
+    });
+  }
+
+  function loadToForm(e){
+    editingId = e.id;
+    formTitle.textContent = "編集";
+    btnDelete.style.display = "";
+    fDate.value = e.date;
+    fStart.value = e.start;
+    fEnd.value = e.end;
+    refreshCategorySelect();
+    fCat.value = categories.includes(e.cat) ? e.cat : "その他";
+    fTitle.value = e.title;
+    fNote.value = e.note || "";
+    updateDurationHint();
+    goTab("edit");
+  }
+
+  function renderPie(arr){
+    const map = new Map();
+    let total = 0;
+    for (const e of arr){
+      const m = minutesBetweenAllowOvernight(e.start, e.end);
+      if (m <= 0) continue;
+      total += m;
+      const c = categories.includes(e.cat) ? e.cat : "その他";
+      map.set(c, (map.get(c) || 0) + m);
+    }
+    totalMinutesPill.textContent = `合計 ${total} 分`;
+
+    ctxPie.clearRect(0,0,pie.width,pie.height);
+    if (total === 0){
+      legend.textContent = "データがないので円グラフは空です。";
+      return;
+    }
+
+    const data = Array.from(map.entries()).sort((a,b)=>b[1]-a[1]);
+    const colors = data.map(([cat]) => colorFromString(cat));
+    const cx = pie.width/2, cy = pie.height/2, r = Math.min(cx,cy)-10;
+
+    let start = -Math.PI/2;
+    data.forEach(([cat,val], i) => {
+      const angle = (val/total) * Math.PI*2;
+      ctxPie.beginPath();
+      ctxPie.moveTo(cx,cy);
+      ctxPie.arc(cx,cy,r,start,start+angle);
+      ctxPie.closePath();
+      ctxPie.fillStyle = colors[i];
+      ctxPie.fill();
+      start += angle;
+    });
+
+    // hole
+    ctxPie.beginPath();
+    ctxPie.arc(cx,cy,r*0.55,0,Math.PI*2);
+    ctxPie.fillStyle = getComputedStyle(document.documentElement).getPropertyValue("--card");
+    ctxPie.fill();
+
+    legend.innerHTML = data.map(([cat,val],i)=>{
+      const pct = Math.round((val/total)*100);
+      return `<div class="mono">■ <span style="color:${colors[i]};font-weight:900">●</span> ${escapeHtml(cat)}：${val}分 (${pct}%)</div>`;
+    }).join("");
+  }
+
+  function renderBars(rangeStart, rangeEnd, arr){
+    ctxBars.clearRect(0,0,bars.width,bars.height);
+    // Build day labels in range
+    const days = [];
+    for (let d = new Date(rangeStart); d < rangeEnd; d = addDays(d,1)){
+      days.push(isoDate(d));
+    }
+    // aggregate by date
+    const totals = new Map(days.map(ds => [ds, 0]));
+    for (const e of arr){
+      const m = minutesBetweenAllowOvernight(e.start, e.end);
+      if (m <= 0) continue;
+      if (!totals.has(e.date)) continue;
+      totals.set(e.date, (totals.get(e.date)||0) + m);
+    }
+    const vals = days.map(d => totals.get(d)||0);
+    const max = Math.max(1, ...vals);
+
+    const pad = 22;
+    const w = bars.width, h = bars.height;
+    const bw = (w - pad*2) / days.length;
+
+    // axes baseline
+    ctxBars.strokeStyle = "rgba(127,127,127,.35)";
+    ctxBars.lineWidth = 1;
+    ctxBars.beginPath();
+    ctxBars.moveTo(pad, h-pad);
+    ctxBars.lineTo(w-pad, h-pad);
+    ctxBars.stroke();
+
+    // bars
+    days.forEach((ds, i) => {
+      const v = vals[i];
+      const barH = (h - pad*2) * (v / max);
+      const x = pad + i*bw + bw*0.12;
+      const y = (h - pad) - barH;
+      const rw = bw*0.76;
+
+      ctxBars.fillStyle = colorFromString(ds); // stable
+      roundRect(ctxBars, x, y, rw, barH, 6);
+      ctxBars.fill();
+
+      // label (day)
+      ctxBars.fillStyle = "rgba(127,127,127,.85)";
+      ctxBars.font = "10px system-ui";
+      const short = viewMode.value === "month" ? ds.slice(8,10) : ds.slice(5,10);
+      ctxBars.fillText(short, x, h - 8);
+    });
+
+    // max label
+    ctxBars.fillStyle = "rgba(127,127,127,.85)";
+    ctxBars.font = "11px system-ui";
+    ctxBars.fillText(`最大 ${max}分`, pad, 14);
+  }
+
+  function roundRect(ctx, x, y, w, h, r){
+    const rr = Math.min(r, w/2, h/2);
+    ctx.beginPath();
+    ctx.moveTo(x+rr, y);
+    ctx.arcTo(x+w, y, x+w, y+h, rr);
+    ctx.arcTo(x+w, y+h, x, y+h, rr);
+    ctx.arcTo(x, y+h, x, y, rr);
+    ctx.arcTo(x, y, x+w, y, rr);
+    ctx.closePath();
+  }
+
+  // ---- Backup
+  function makeBackupObject(){
+    return {
+      version: 2,
+      exportedAt: new Date().toISOString(),
+      categories,
+      entries
+    };
+  }
+
+  // ---- Persistence
+  function saveEntries(){ localStorage.setItem(KEY_ENTRIES, JSON.stringify(entries)); }
+  function saveCats(){ localStorage.setItem(KEY_CATS, JSON.stringify(categories)); }
+
+  function loadJSON(key, fallback){
+    try{
+      const raw = localStorage.getItem(key);
+      if (!raw) return fallback;
+      const parsed = JSON.parse(raw);
+      return parsed ?? fallback;
+    } catch {
+      return fallback;
+    }
+  }
+
+  function loadTheme(){ return localStorage.getItem(KEY_THEME) || "light"; }
+  function saveTheme(t){ localStorage.setItem(KEY_THEME, t); }
+  function applyTheme(t){
+    if (t === "dark") document.documentElement.setAttribute("data-theme","dark");
+    else document.documentElement.removeAttribute("data-theme");
+  }
+
+  // ---- Sanitizers / normalizers
+  function normalizeCats(){
+    categories = sanitizeCats(categories);
+    if (!categories.includes("その他")) categories.push("その他");
+    // re-map entries cats that no longer exist
+    entries = entries.map(e => categories.includes(e.cat) ? e : ({...e, cat:"その他"}));
+  }
+
+  function sanitizeCats(arr){
+    const seen = new Set();
+    const out = [];
+    (arr || []).forEach(x => {
+      const s = String(x||"").trim();
+      if (!s) return;
+      if (seen.has(s)) return;
+      seen.add(s);
+      out.push(s);
+    });
+    return out;
+  }
+
+  function sanitizeEntries(arr){
+    const out = [];
+    for (const it of arr){
+      if (!it) continue;
+      const e = {
+        id: String(it.id || makeId()),
+        date: String(it.date||"").slice(0,10),
+        start: String(it.start||"").slice(0,5),
+        end: String(it.end||"").slice(0,5),
+        cat: String(it.cat||"その他"),
+        title: String(it.title||"(無題)"),
+        note: String(it.note||"")
+      };
+      if (!e.date || !e.start || !e.end) continue;
+      out.push(e);
+    }
+    return out;
+  }
+
+  // ---- Time math (overnight OK)
+  function minutesBetweenAllowOvernight(start, end){
+    const s = hhmmToMin(start);
+    const e = hhmmToMin(end);
+    if (Number.isNaN(s) || Number.isNaN(e)) return 0;
+    let d = e - s;
+    if (d < 0) d += 24*60; // overnight
+    return d;
+  }
+  function isOvernight(start, end){
+    const s = hhmmToMin(start), e = hhmmToMin(end);
+    if (Number.isNaN(s) || Number.isNaN(e)) return false;
+    return (e - s) < 0;
+  }
+  function hhmmToMin(hhmm){
+    const [h,m] = String(hhmm||"").split(":").map(Number);
+    if (!Number.isFinite(h) || !Number.isFinite(m)) return NaN;
+    return h*60+m;
+  }
+  function minToHHMM(min){
+    min = ((min % (24*60)) + (24*60)) % (24*60);
+    const h = String(Math.floor(min/60)).padStart(2,"0");
+    const m = String(min%60).padStart(2,"0");
+    return `${h}:${m}`;
+  }
+  function addMinutesToHHMM(hhmm, delta){
+    const s = hhmmToMin(hhmm);
+    return minToHHMM(s + delta);
+  }
+  function nowHHMM(){
+    const d = new Date();
+    return `${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`;
+  }
+  function round5(hhmm){
+    const m = hhmmToMin(hhmm);
+    const r = Math.round(m / 5) * 5;
+    return minToHHMM(r);
+  }
+
+  // ---- Date helpers
+  function isoDate(d){
+    const y = d.getFullYear();
+    const m = String(d.getMonth()+1).padStart(2,"0");
+    const day = String(d.getDate()).padStart(2,"0");
+    return `${y}-${m}-${day}`;
+  }
+  function parseISODate(s){
+    const [y,m,d] = String(s||"").split("-").map(Number);
+    if (!y || !m || !d) return new Date();
+    return new Date(y, m-1, d);
+  }
+  function startOfDay(d){ return new Date(d.getFullYear(), d.getMonth(), d.getDate()); }
+  function addDays(d, n){ const x = new Date(d); x.setDate(x.getDate()+n); return x; }
+  function startOfWeekMon(d){
+    const x = startOfDay(d);
+    const day = x.getDay(); // 0 Sun
+    const diff = (day === 0) ? -6 : (1 - day);
+    return addDays(x, diff);
+  }
+  function fmtDate(d){
+    return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+  }
+
+  // ---- Misc helpers
+  function byId(id){ return document.getElementById(id); }
+  function makeId(){
+    if (crypto && crypto.randomUUID) return crypto.randomUUID();
+    return "id-" + Math.random().toString(16).slice(2) + Date.now().toString(16);
+  }
+  function escapeHtml(s){
+    return String(s).replace(/[&<>"']/g, c => ({
+      "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+    }[c]));
+  }
+  function colorFromString(str){
+    let hash = 0;
+    for (let i=0;i<str.length;i++) hash = (hash*31 + str.charCodeAt(i)) >>> 0;
+    const h = hash % 360;
+    return `hsl(${h} 70% 55%)`;
+  }
+})();
+</script>
+</body>
+</html>
